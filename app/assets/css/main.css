@@ -1,0 +1,512 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* 字体（与 soeons.com 一致） */
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/fonts/space-grotesk.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('/fonts/source-serif-4.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('/fonts/source-serif-4-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: 'Space Grotesk', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans CJK SC', 'Source Han Sans SC', 'WenQuanYi Micro Hei', sans-serif;
+  --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, 'PingFang SC',
+    'Microsoft YaHei', monospace;
+}
+
+/* 全局样式放在 components 层：既保留旧站视觉，又让 Tailwind/Nuxt UI 工具类可以覆盖 */
+@layer components {
+:root {
+  /* 主色调 - 默认蓝色（由 data-season 覆盖） */
+  --primary-color: #3b82f6;
+  --primary-gradient: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  --secondary-color: #2563eb;
+
+  /* 背景色 */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8fafc;
+  --bg-tertiary: #f1f5f9;
+
+  /* 文字色（对标 nimbus 的中性灰） */
+  --text-primary: #181818;
+  --text-secondary: #525252;
+  --text-tertiary: #696969;
+
+  /* 边框色 */
+  --border-color: #e9e9e9;
+  --border-light: #f4f4f4;
+
+  /* 阴影 */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+
+  /* 字体 */
+  --font-display: 'Space Grotesk', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans CJK SC', 'Source Han Sans SC', 'WenQuanYi Micro Hei', sans-serif;
+  --font-body: 'Space Grotesk', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans CJK SC', 'Source Han Sans SC', 'WenQuanYi Micro Hei', sans-serif;
+  --font-serif-local: var(--font-serif), 'PingFang SC', serif;
+
+  /* 间距 */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+  --spacing-3xl: 64px;
+
+  /* 圆角 */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* 过渡 */
+  --transition-fast: 0.15s ease;
+  --transition-normal: 0.3s ease;
+  --transition-slow: 0.5s ease;
+
+  color-scheme: light;
+}
+
+/* 暗色主题 */
+.dark,
+[data-theme='dark'] {
+  --bg-primary: #000000;
+  --bg-secondary: #0d0d0d;
+  --bg-tertiary: #1a1a1a;
+
+  --text-primary: #f5f5f5;
+  --text-secondary: #c4c4c4;
+  --text-tertiary: #a1a1a1;
+
+  --border-color: #262626;
+  --border-light: #141414;
+
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 10px 10px -5px rgba(0, 0, 0, 0.3);
+
+  color-scheme: dark;
+}
+
+/* 主题切换：关闭默认交叉淡入淡出，改用从点击位置圆形扩散 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* 视图过渡期间禁用元素自身的过渡，避免快照捕获到颜色中间态 */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+/* 春季主题 - 嫩绿生机 */
+[data-season='spring'] {
+  --primary-color: #22c55e;
+  --primary-gradient: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  --secondary-color: #16a34a;
+}
+.dark[data-season='spring'] {
+  --primary-color: #4ade80;
+  --primary-gradient: linear-gradient(135deg, #4ade80 0%, #22c55e 100%);
+  --secondary-color: #22c55e;
+}
+
+/* 夏季主题 - 清凉青蓝 */
+[data-season='summer'] {
+  --primary-color: #06b6d4;
+  --primary-gradient: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+  --secondary-color: #0891b2;
+}
+.dark[data-season='summer'] {
+  --primary-color: #22d3ee;
+  --primary-gradient: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%);
+  --secondary-color: #06b6d4;
+}
+
+/* 秋季主题 - 暖橙金 */
+[data-season='autumn'] {
+  --primary-color: #f97316;
+  --primary-gradient: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  --secondary-color: #ea580c;
+}
+.dark[data-season='autumn'] {
+  --primary-color: #fb923c;
+  --primary-gradient: linear-gradient(135deg, #fb923c 0%, #f97316 100%);
+  --secondary-color: #f97316;
+}
+
+/* 冬季主题 - 静谧蓝紫 */
+[data-season='winter'] {
+  --primary-color: #6366f1;
+  --primary-gradient: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  --secondary-color: #4f46e5;
+}
+.dark[data-season='winter'] {
+  --primary-color: #818cf8;
+  --primary-gradient: linear-gradient(135deg, #818cf8 0%, #6366f1 100%);
+  --secondary-color: #6366f1;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  /* 始终预留滚动条位置，避免长/短文章切换时整页横向位移 */
+  scrollbar-gutter: stable;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--font-mono);
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  background-color: var(--bg-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+a:hover {
+  color: var(--primary-color);
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+/* 标题样式 */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+h1 {
+  font-size: 3rem;
+}
+
+h2 {
+  font-size: 2.25rem;
+}
+
+h3 {
+  font-size: 1.75rem;
+}
+
+h4 {
+  font-size: 1.5rem;
+}
+
+/* 滚动条样式 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--text-tertiary);
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
+}
+
+/* 选中文本样式 */
+::selection {
+  background: var(--primary-color);
+  color: white;
+}
+
+/* 动画关键帧 */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* 工具类 */
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s ease forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.6s ease forwards;
+}
+
+.gradient-text {
+  background: var(--primary-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.gradient-bg {
+  background: var(--primary-gradient);
+}
+
+/* 应用布局 */
+.app-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+  transition: background-color 0.3s ease;
+}
+
+.main-content {
+  flex: 1;
+  padding-top: 64px;
+}
+
+/* 首页 Hero 延伸到导航栏下方，让透明导航浮在内容之上 */
+.main-content--home {
+  padding-top: 0;
+}
+
+/* 作品页内容较少：让页面填满主区域，使卡片与底部栏间距均衡 */
+.main-content--fill {
+  display: flex;
+  flex-direction: column;
+}
+
+.main-content--fill > .works-page {
+  flex: 1 0 auto;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* 响应式断点 */
+@media (max-width: 1024px) {
+  h1 {
+    font-size: 2.5rem;
+  }
+
+  h2 {
+    font-size: 2rem;
+  }
+}
+
+@media (max-width: 768px) {
+  h1 {
+    font-size: 2rem;
+  }
+
+  h2 {
+    font-size: 1.75rem;
+  }
+
+  h3 {
+    font-size: 1.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  h1 {
+    font-size: 1.75rem;
+  }
+
+  h2 {
+    font-size: 1.5rem;
+  }
+}
+}
+
+/* 路由切换：对标原站 nimbus —— 只给正文命名，导航/侧栏随根快照瞬时切换 */
+html.route-transition {
+  /* 切换文章时路由会复位滚动，关掉平滑滚动避免过渡时整页晃动 */
+  scroll-behavior: auto;
+}
+
+html.route-transition .vt-content {
+  view-transition-name: page-content;
+}
+
+html.route-transition::view-transition-old(root),
+html.route-transition::view-transition-new(root) {
+  animation: none;
+}
+
+html.route-transition::view-transition-old(page-content) {
+  animation: route-page-out 0.1s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+html.route-transition::view-transition-new(page-content) {
+  animation: route-page-in 0.1s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* 首页进出且未滚动时保留浏览器的 group morph；其余切换只做淡入淡出 */
+html.route-transition:not(.route-morph)::view-transition-group(page-content) {
+  animation: none;
+}
+
+@keyframes route-page-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes route-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 旧站固定容器宽度：放在图层外，避免被 Tailwind 自带的 .container 工具类覆盖 */
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 var(--spacing-lg);
+}
+
+@media (max-width: 1024px) {
+  .container {
+    padding: 0 var(--spacing-md);
+  }
+}
+
+/* 移动端菜单 Slideover：贴在 64px 头部下方，占满剩余视口 */
+.mobile-menu-panel {
+  top: 64px !important;
+  z-index: 999 !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: calc(100dvh - 64px) !important;
+  max-height: calc(100dvh - 64px) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: var(--bg-primary) !important;
+}
+
+.mobile-menu-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8px 24px 32px !important;
+  overflow-y: auto;
+}

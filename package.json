@@ -1,0 +1,31 @@
+{
+  "name": "k-ui-nuxt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "generate": "nuxt generate",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.164",
+    "@lucide/vue": "^1.87.0",
+    "@nuxt/ui": "^4.13.1",
+    "highlight.js": "^11.12.0",
+    "markdown-it": "^14.1.0",
+    "nuxt": "^4.7.1",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.47",
+    "vue-router": "^4.6.3"
+  },
+  "devDependencies": {
+    "@rolldown/binding-win32-x64-msvc": "^1.4.0",
+    "@types/markdown-it": "^14.1.2",
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3",
+    "vue-tsc": "^3.1.3"
+  }
+}
