@@ -13,6 +13,7 @@
           v-for="item in menuItems"
           :key="item.path"
           :to="item.path"
+          :class="{ 'router-link-active': route.path === item.path || (item.path === '/articles' && route.path.startsWith('/article/')) }"
           raw
           class="nav-link"
         >
@@ -32,8 +33,8 @@
           aria-label="切换主题"
           @click="toggleTheme($event)"
         >
-          <UIcon name="i-lucide-sun" class="size-5 theme-icon-sun" />
-          <UIcon name="i-lucide-moon" class="size-5 theme-icon-moon" />
+          <Sun class="theme-icon-sun" :size="20" :stroke-width="1.6" aria-hidden="true" />
+          <Moon class="theme-icon-moon" :size="20" :stroke-width="1.6" aria-hidden="true" />
         </UButton>
 
         <UButton
@@ -42,11 +43,13 @@
           variant="ghost"
           size="md"
           square
-          :icon="isMobileMenuOpen ? 'i-lucide-x' : 'i-lucide-menu'"
           :aria-label="isMobileMenuOpen ? '关闭菜单' : '打开菜单'"
           :aria-expanded="isMobileMenuOpen"
           @click="toggleMobileMenu"
-        />
+        >
+          <X v-if="isMobileMenuOpen" :size="20" :stroke-width="1.6" aria-hidden="true" />
+          <Menu v-else :size="20" :stroke-width="1.6" aria-hidden="true" />
+        </UButton>
       </div>
     </div>
   </header>
@@ -55,12 +58,15 @@
   <USlideover
     v-model:open="isMobileMenuOpen"
     side="top"
+    title="站点导航"
+    description="选择要访问的页面"
     :modal="false"
     :overlay="false"
     :close="false"
     :dismissible="false"
     :ui="{
       content: 'mobile-menu-panel',
+      header: 'sr-only',
       body: 'mobile-menu-body',
     }"
   >
@@ -70,6 +76,7 @@
           v-for="(item, index) in menuItems"
           :key="item.path"
           :to="item.path"
+          :class="{ 'router-link-active': route.path === item.path || (item.path === '/articles' && route.path.startsWith('/article/')) }"
           raw
           class="mobile-nav-link"
           @click="closeMobileMenu"
@@ -88,6 +95,8 @@
 </template>
 
 <script setup lang="ts">
+import { Menu, Moon, Sun, X } from '@lucide/vue'
+
 const blogStore = useBlogStore()
 const contactEmail = computed(() => blogStore.profileData.email || 'info@mayekun.com')
 const { toggleTheme } = useTheme()
@@ -264,6 +273,7 @@ onUnmounted(() => {
 /* 图标按钮悬停：与导航菜单项一致的圆形气泡 */
 .theme-toggle,
 .mobile-menu-btn {
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -8,3 +8,4 @@ Allow: /
 
 # sitemap 位置
 Sitemap: https://www.mayekun.com/sitemap.xml
+Sitemap: https://www.mayekun.com/articles.xml

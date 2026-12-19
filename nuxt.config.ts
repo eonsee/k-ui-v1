@@ -40,7 +40,6 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', type: 'image/png', href: '/favicon.png' },
-        { rel: 'canonical', href: 'https://www.mayekun.com' },
         { rel: 'preload', href: '/fonts/space-grotesk.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
         { rel: 'preload', href: '/fonts/jetbrains-mono.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
         { rel: 'preload', href: '/fonts/source-serif-4.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
@@ -90,8 +89,11 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
+    apiBase: 'http://api.mayekun.com/admin',
     public: {
       apiBase: '/admin',
+      siteUrl: 'https://www.mayekun.com',
+      baiduId: '',
     },
   },
 

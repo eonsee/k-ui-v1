@@ -12,7 +12,8 @@ export default defineNuxtPlugin((nuxtApp) => {
   }
 
   router.beforeEach((to, from) => {
-    if (to.path === from.path) return
+    if (!from.matched.length || to.path === from.path || !document.startViewTransition ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     cleanup()
     viewTransition = null
@@ -28,7 +29,11 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   nuxtApp.hook('page:view-transition:start', (transition) => {
     viewTransition = transition
-    transition.finished.catch(() => {}).finally(cleanup)
+    transition.finished.catch(() => {}).finally(() => {
+      if (viewTransition !== transition) return
+      viewTransition = null
+      cleanup()
+    })
   })
 
   router.afterEach(() => {

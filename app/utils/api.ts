@@ -136,15 +136,16 @@ async function request<T>(path: string, options: Record<string, unknown> = {}): 
   }
 
   const res = await $fetch<ResponseDTO<T>>(path, {
-    baseURL: config.public.apiBase || '',
-    timeout: 15000,
+    baseURL: import.meta.server ? config.apiBase : config.public.apiBase,
+    timeout: import.meta.server ? 5000 : 15000,
+    retry: 0,
     headers,
     ...options,
   })
 
   if (res.code === 0 && res.ok) return res.data
   console.error(`[API Error] ${res.msg}`)
-  throw new Error(res.msg || '请求失败')
+  throw createError({ statusCode: res.code === 404 ? 404 : 502, message: res.msg || '请求失败' })
 }
 
 export function resolveUrl(url: string | undefined | null): string {
@@ -171,6 +172,7 @@ export const articleApi = {
 }
 
 export const categoryApi = {
+  getDetail: (id: number) => request<CategoryVO>(`/api/web/bCategory/detail/${id}`),
   queryPage: (params: PageParam & { type?: number }) =>
     request<PageResult<CategoryVO>>('/api/web/bCategory/queryPage', {
       method: 'POST',
@@ -179,6 +181,7 @@ export const categoryApi = {
 }
 
 export const workApi = {
+  getDetail: (id: number) => request<WorkVO>(`/api/web/bWork/detail/${id}`),
   queryPage: (params: PageParam) =>
     request<PageResult<WorkVO>>('/api/web/bWork/queryPage', {
       method: 'POST',
@@ -191,6 +194,7 @@ export const profileApi = {
 }
 
 export const skillApi = {
+  getDetail: (id: number) => request<SkillVO>(`/api/web/bSkill/detail/${id}`),
   queryPage: (params: PageParam) =>
     request<PageResult<SkillVO>>('/api/web/bSkill/queryPage', {
       method: 'POST',
@@ -199,6 +203,7 @@ export const skillApi = {
 }
 
 export const growthApi = {
+  getDetail: (id: number) => request<GrowthTimelineVO>(`/api/web/bGrowthTimeline/detail/${id}`),
   queryPage: (params: PageParam) =>
     request<PageResult<GrowthTimelineVO>>('/api/web/bGrowthTimeline/queryPage', {
       method: 'POST',

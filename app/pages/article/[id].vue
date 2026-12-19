@@ -5,23 +5,20 @@
       <!-- 左侧：文章树 -->
       <aside class="doc-sidebar" aria-label="文章导航">
         <div class="doc-sidebar-inner">
-          <UInput
-            ref="filterInput"
-            v-model="sidebarFilter"
-            class="doc-search"
-            :ui="{ base: 'doc-search-input' }"
-            leading-icon="i-lucide-search"
-            type="search"
-            placeholder="筛选文章…"
-            aria-label="筛选导航"
-            autocomplete="off"
-          >
-            <template #trailing>
-              <kbd class="doc-search-kbd" aria-hidden="true">/</kbd>
-            </template>
-          </UInput>
+          <div class="doc-search">
+            <input
+              ref="filterInput"
+              v-model="sidebarFilter"
+              type="search"
+              class="doc-search-input"
+              placeholder="筛选文章…"
+              aria-label="筛选导航"
+              autocomplete="off"
+            />
+            <kbd class="doc-search-kbd" aria-hidden="true">/</kbd>
+          </div>
 
-          <nav class="doc-tree">
+          <nav ref="tree" class="doc-tree" @scroll="treeScroll = tree?.scrollTop ?? 0">
             <ULink to="/" raw class="doc-tree-home">首页</ULink>
 
             <details
@@ -54,7 +51,7 @@
       </aside>
 
       <!-- 中间：正文 -->
-      <main class="doc-main vt-content">
+      <div class="doc-main vt-content">
         <div class="doc-main-inner">
           <UBreadcrumb class="doc-breadcrumb" :items="breadcrumbItems" />
 
@@ -92,7 +89,7 @@
           </div>
 
           <!-- eslint-disable-next-line vue/no-v-html -->
-          <article class="article-content" v-html="renderedContent"></article>
+          <article class="article-content" @click="copyCode" v-html="renderedContent"></article>
 
           <!-- 上/下一篇 -->
           <nav v-if="prevArticle || nextArticle" class="article-nav" aria-label="文章导航">
@@ -125,7 +122,7 @@
             <span v-else class="article-nav-empty" aria-hidden="true"></span>
           </nav>
         </div>
-      </main>
+      </div>
 
       <!-- 右侧：本页目录 -->
       <aside v-if="tocEntries.length" class="doc-toc" aria-label="本页目录">
@@ -200,6 +197,11 @@
       </div>
     </div>
 
+    <div v-else-if="error" class="not-found vt-content">
+      <UEmpty title="正文加载失败" description="暂时无法连接到文章服务">
+        <UButton label="重新加载" variant="soft" @click="refresh()" />
+      </UEmpty>
+    </div>
     <!-- Not Found -->
     <div v-else class="not-found vt-content">
       <UEmpty
@@ -279,18 +281,27 @@ hljs.registerLanguage('xml', xml)
 hljs.registerLanguage('yaml', yaml)
 
 const route = useRoute()
-const nuxtApp = useNuxtApp()
+definePageMeta({ key: route => route.path })
 const blogStore = useBlogStore()
 
-// 文章详情：使用真实列表/缓存立即渲染，再静默刷新详情，避免 mock 错位
-const routeId = computed(() => String(route.params.id || ''))
-const initialArticle =
-  !nuxtApp.isHydrating && blogStore.articlesLoaded
-    ? blogStore.getArticleById(routeId.value) || null
-    : null
-const article = ref<Article | null>(initialArticle)
-const articleLoading = ref(!initialArticle)
-
+const id = String(route.params.id)
+if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) {
+  throw createError({ statusCode: 404, statusMessage: 'Article not found' })
+}
+const { siteUrl } = useRuntimeConfig().public
+const { data: article, error, status: articleStatus, refresh } = await useAsyncData(
+  'article:' + id,
+  async () => {
+    const detail = await blogStore.fetchArticleDetail(id)
+    if (!detail) throw createError({ statusCode: 404, statusMessage: 'Article not found' })
+    return detail
+  },
+)
+if (error.value?.statusCode === 404) {
+  throw createError({ statusCode: 404, statusMessage: 'Article not found', fatal: import.meta.client })
+}
+if (import.meta.server && error.value) setResponseStatus(502)
+const articleLoading = computed(() => articleStatus.value === 'pending')
 const breadcrumbItems = computed(() => {
   const current = article.value
   if (!current) return []
@@ -301,62 +312,41 @@ const breadcrumbItems = computed(() => {
   ]
 })
 
-useHead(() => ({
-  title: article.value ? `${article.value.title} - 马业坤` : '马业坤-文章详情',
-}))
-
-let detailResolvedId = ''
-
-const applyListFallback = (id: string) => {
-  if (!id || detailResolvedId === id || !blogStore.articlesLoaded) return
-  const fromList = blogStore.getArticleById(id)
-  if (fromList) article.value = fromList
-  if (routeId.value === id) articleLoading.value = false
-}
-
-const loadArticle = async (id: string) => {
-  detailResolvedId = ''
-  const cached =
-    blogStore.getCachedArticleDetail(id) ||
-    (blogStore.articlesLoaded ? blogStore.getArticleById(id) : null) ||
-    null
-  if (routeId.value === id) {
-    if (cached) {
-      article.value = cached
-      articleLoading.value = false
-    } else {
-      articleLoading.value = true
-    }
-  }
+const shareImage = computed(() => {
   try {
-    const detail = await blogStore.fetchArticleDetail(id)
-    if (routeId.value !== id) return
-    if (detail) {
-      detailResolvedId = id
-      article.value = detail
-      articleLoading.value = false
-    } else {
-      applyListFallback(id)
-    }
-  } catch (e) {
-    console.warn('[ArticleDetail] 获取文章详情失败，使用列表数据兜底', e)
-    if (routeId.value === id) applyListFallback(id)
-  }
-}
+    const image = new URL(article.value?.cover || '/favicon.png', siteUrl)
+    if (['http:', 'https:'].includes(image.protocol)) return image.href
+  } catch { /* 封面地址无效时使用站点图标 */ }
+  return new URL('/favicon.png', siteUrl).href
+})
 
-watch(
-  [() => blogStore.articlesLoaded, () => blogStore.allArticles],
-  () => {
-    if (routeId.value) applyListFallback(routeId.value)
-  },
-)
+useSeoMeta({
+  title: () => article.value ? article.value.title + ' - 马业坤' : '马业坤-文章详情',
+  description: () => article.value?.summary || article.value?.title,
+  ogTitle: () => article.value?.title,
+  ogDescription: () => article.value?.summary || article.value?.title,
+  ogType: 'article',
+  ogImage: shareImage,
+  robots: () => error.value ? 'noindex' : 'index,follow',
+})
 
 // ============ 左侧文章树 ============
-const sidebarFilter = ref('')
-const filterInput = ref<{ inputRef?: HTMLInputElement | null } | null>(null)
+// Nuxt 按路径重建详情页，同一轮文章阅读保留筛选与分组。
+const sidebarFilter = useState('article:filter', () => '')
+const tree = ref<HTMLElement | null>(null)
+const treeScroll = useState('article:tree-scroll', () => 0)
+const filterInput = ref<HTMLInputElement | null>(null)
 
 // 分组默认收起，只展开当前文章所在分组
-const openGroups = ref<Record<string, boolean>>({})
+const openGroups = useState<Record<string, boolean>>('article:groups', () => ({}))
+
+onBeforeRouteLeave(to => {
+  if (!to.path.startsWith('/article/')) {
+    sidebarFilter.value = ''
+    openGroups.value = {}
+    treeScroll.value = 0
+  }
+})
 
 const isGroupOpen = (group: { name: string }) =>
   sidebarFilter.value.trim() !== '' || openGroups.value[group.name] === true
@@ -368,7 +358,7 @@ const onGroupToggle = (group: { name: string }, event: Event) => {
 
 watch(article, current => {
   if (current) openGroups.value[current.category || '未分类'] = true
-})
+}, { immediate: true })
 
 // 按分类分组；当前文章不在列表里时补在最前，保证导航可见
 const groupedArticles = computed(() => {
@@ -400,22 +390,20 @@ const filteredGroups = computed(() => {
 
 // ============ 正文渲染与目录 ============
 const md: MarkdownIt = new MarkdownIt({
-  html: true,
+  html: false,
   linkify: true,
   typographer: true,
   highlight(str, lang) {
-    let code = str
+    let code = md.utils.escapeHtml(str)
     if (lang && hljs.getLanguage(lang)) {
       try {
         code = hljs.highlight(str, { language: lang, ignoreIllegals: true }).value
       } catch (e) {
         console.error(e)
       }
-    } else {
-      code = md.utils.escapeHtml(str)
     }
 
-    return `<div class="code-block"><div class="code-header"><span class="code-lang">${md.utils.escapeHtml(lang || 'code')}</span></div><button class="copy-btn" type="button" onclick="copyCode(this)" aria-label="复制代码">复制</button><pre class="hljs"><code>${code}</code></pre></div>`
+    return `<div class="code-block"><div class="code-header"><span class="code-lang">${md.utils.escapeHtml(lang || 'code')}</span></div><button class="copy-btn" type="button" aria-label="复制代码">复制</button><pre class="hljs"><code>${code}</code></pre></div>`
   },
 })
 
@@ -531,7 +519,8 @@ const onScroll = () => {
 const scrollToHeading = (id: string) => {
   const el = document.getElementById(id)
   if (!el) return
-  const top = el.getBoundingClientRect().top + window.scrollY - 88
+  const tocHeight = document.querySelector('.doc-mobile-toc')?.getBoundingClientRect().height || 0
+  const top = el.getBoundingClientRect().top + window.scrollY - 88 - tocHeight
   window.scrollTo({ top, behavior: 'smooth' })
   activeHeadingId.value = id
 }
@@ -675,8 +664,9 @@ const onKeydown = (event: KeyboardEvent) => {
   const target = event.target as HTMLElement | null
   const tag = target?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return
+  if (!filterInput.value?.offsetWidth) return
   event.preventDefault()
-  filterInput.value?.inputRef?.focus()
+  filterInput.value.focus()
 }
 
 // ============ 日期与上一篇/下一篇 ============
@@ -695,44 +685,46 @@ const prevArticle = computed(() => prevNextArticles.value.prev)
 const nextArticle = computed(() => prevNextArticles.value.next)
 
 // 分享：支持系统分享面板时直接调起，否则复制链接
-const shareArticle = () => {
-  if (navigator.share) {
-    navigator.share({
+const toast = useToast()
+const shareArticle = async () => {
+  try {
+    if (!navigator.share) {
+      await navigator.clipboard.writeText(window.location.href)
+      toast.add({ title: '文章链接已复制' })
+      return
+    }
+    await navigator.share({
       title: article.value?.title,
       text: article.value?.summary,
       url: window.location.href,
     })
-  } else {
-    navigator.clipboard.writeText(window.location.href)
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') toast.add({ title: '分享失败，请复制地址栏链接' })
   }
 }
 
-onMounted(async () => {
-  // 代码块的复制按钮通过内联 onclick 调用，挂到 window 上
-  ;(window as any).copyCode = (btn: HTMLElement) => {
-    const codeBlock = btn.closest('.code-block')
-    const code = codeBlock?.querySelector('code')
-    if (code) {
-      const text = code.textContent || ''
-      navigator.clipboard.writeText(text).then(() => {
-        btn.textContent = '已复制'
-        setTimeout(() => {
-          btn.textContent = '复制'
-        }, 2000)
-      })
-    }
+const copyCode = async (event: MouseEvent) => {
+  const button = (event.target as Element).closest('.copy-btn')
+  const code = button?.closest('.code-block')?.querySelector('code')
+  if (!button || !code) return
+  try {
+    await navigator.clipboard.writeText(code.textContent || '')
+    button.textContent = '已复制'
+  } catch {
+    button.textContent = '复制失败'
   }
+  setTimeout(() => { button.textContent = '复制' }, 2000)
+}
 
+onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('resize', onResize)
 
-  // 正文优先：详情、分类、文章树并行加载，不再等列表返回后才取详情
-  const currentId = routeId.value
-  await Promise.all([blogStore.fetchArticles(), loadArticle(currentId)])
-  if (routeId.value === currentId) {
-    await nextTick(updateActiveHeading)
-  }
+  // 文章树不阻塞正文首屏
+  if (tree.value) tree.value.scrollTop = treeScroll.value
+  void blogStore.fetchArticles()
+  nextTick(updateActiveHeading)
 })
 
 onUnmounted(() => {
@@ -742,17 +734,6 @@ onUnmounted(() => {
   if (spyRaf) cancelAnimationFrame(spyRaf)
 })
 
-// 路由变化时重新加载文章并滚动到顶部
-watch(
-  () => route.params.id,
-  newId => {
-    if (newId) {
-      window.scrollTo(0, 0)
-      activeHeadingId.value = ''
-      loadArticle(String(newId)).then(() => nextTick(updateActiveHeading))
-    }
-  },
-)
 </script>
 
 <style scoped>
@@ -779,9 +760,10 @@ watch(
   margin-bottom: 12px;
 }
 
-.doc-search :deep(.doc-search-input) {
+.doc-search-input {
   width: 100%;
-  padding: 7px 32px 7px 34px;
+  line-height: inherit;
+  padding: 7px 32px 7px 12px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
   background: var(--bg-primary);
@@ -791,11 +773,11 @@ watch(
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.doc-search :deep(.doc-search-input::placeholder) {
+.doc-search-input::placeholder {
   color: var(--text-tertiary);
 }
 
-.doc-search :deep(.doc-search-input:focus) {
+.doc-search-input:focus {
   outline: none;
   border-color: var(--primary-color);
   box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.14);
@@ -940,6 +922,12 @@ watch(
   color: var(--text-tertiary);
 }
 
+.doc-breadcrumb :deep(ol),
+.doc-breadcrumb :deep(li) {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .doc-breadcrumb :deep(ol) {
   display: flex;
   flex-wrap: wrap;
@@ -972,7 +960,7 @@ watch(
 }
 
 .doc-breadcrumb :deep(.doc-crumb-title) {
-  max-width: 22rem;
+  max-width: min(22rem, 100%);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1055,7 +1043,7 @@ watch(
   background: rgba(0, 0, 0, 0.88);
 }
 
-.doc-mobile-toc-select {
+.doc-mobile-toc :deep(.doc-mobile-toc-select) {
   width: 100%;
   padding: 9px 12px;
   border: 1px solid var(--border-color);
@@ -1628,6 +1616,15 @@ watch(
 }
 
 @media (max-width: 767px) {
+  .doc-breadcrumb :deep(ol) {
+    flex-wrap: nowrap;
+  }
+
+  .doc-breadcrumb :deep(li:not(:last-child)) {
+    flex-shrink: 0;
+    max-width: 30%;
+  }
+
   .doc-main-inner {
     padding: 20px 20px 56px;
   }
@@ -1637,6 +1634,7 @@ watch(
   }
 
   .doc-summary {
+    overflow-wrap: anywhere;
     font-size: 0.9375rem;
   }
 }

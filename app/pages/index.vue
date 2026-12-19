@@ -138,22 +138,20 @@
         </aside>
 
         <!-- 右侧：最新文章 -->
-        <main class="latest-col">
+        <section class="latest-col">
           <div class="latest-head">
             <h2 class="section-label">最新文章</h2>
-            <UButton
-              to="/articles"
-              class="latest-all"
-              color="primary"
-              variant="link"
-              size="sm"
-              trailing-icon="i-lucide-arrow-right"
-              label="查看全部"
-            />
+            <NuxtLink to="/articles" class="latest-all">
+              查看全部
+              <ArrowRight :size="14" :stroke-width="1.8" aria-hidden="true" />
+            </NuxtLink>
           </div>
 
           <div class="latest-scroll">
-            <ul class="latest-list">
+            <UEmpty v-if="!homepageArticles.length" :title="blogStore.articleError ? '文章加载失败' : '暂无文章'">
+              <UButton v-if="blogStore.articleError" variant="soft" label="重新加载" @click="blogStore.fetchArticles()" />
+            </UEmpty>
+            <ul v-else class="latest-list">
               <li v-for="article in homepageArticles" :key="article.id">
                 <ULink :to="`/article/${article.id}`" raw class="latest-item">
                   <time class="latest-date">{{ formatDate(article.createdAt) }}</time>
@@ -161,18 +159,18 @@
                     <h3 class="latest-title">{{ article.title }}</h3>
                     <p class="latest-summary">{{ article.summary }}</p>
                     <div v-if="article.category" class="latest-tags">
-                      <UBadge class="latest-tag" variant="soft" color="neutral" size="xs">{{ article.category }}</UBadge>
+                      <span class="latest-tag">{{ article.category }}</span>
                     </div>
                   </div>
                 </ULink>
               </li>
             </ul>
           </div>
-        </main>
+        </section>
       </div>
 
       <!-- 作品：横向缓慢滚动的卡片带 -->
-      <section class="works-band" aria-label="作品">
+      <section v-if="worksLoading || worksWithCover.length" class="works-band" aria-label="作品">
         <h2 class="section-label">作品</h2>
         <div class="works-viewport">
           <div v-if="worksLoading && worksWithCover.length === 0" class="works-track is-static">
@@ -205,23 +203,19 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowRight } from '@lucide/vue'
+
 useHead({ title: '马业坤' })
 
 const blogStore = useBlogStore()
 
-const worksLoading = ref(true)
 const reduceMotion = ref(false)
-
-// 首页加载时并行拉取分类、文章和作品，避免串行等待
-onMounted(async () => {
+const worksLoading = computed(() => blogStore.workLoading)
+onMounted(() => {
   reduceMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const articlesTask = blogStore.fetchArticles()
-  try {
-    await blogStore.fetchWorks()
-  } finally {
-    worksLoading.value = false
-  }
-  await articlesTask
+})
+await usePageLoad('home', async () => {
+  await Promise.all([blogStore.fetchArticles(), blogStore.fetchWorks(), blogStore.fetchProfile()])
 })
 
 // 接口头像失效时回退到本地图片
@@ -462,6 +456,7 @@ onUnmounted(() => {
 /* 两栏：左资料 / 右文章 */
 .home-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 48px;
   padding: 72px 0 32px;
 }
@@ -551,7 +546,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: 24px;
+  margin: 24px 0 0.5em;
   font-family: var(--font-serif);
   font-size: 2.25rem;
   font-weight: 500;
@@ -809,6 +804,8 @@ onUnmounted(() => {
 }
 
 .latest-title {
+  margin: 0 0 0.5em;
+  overflow-wrap: anywhere;
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.4;
@@ -818,6 +815,7 @@ onUnmounted(() => {
 }
 
 .latest-summary {
+  overflow-wrap: anywhere;
   margin: 4px 0 0;
   font-size: 0.875rem;
   line-height: 1.6;
@@ -1025,6 +1023,11 @@ onUnmounted(() => {
 
 /* ============ 响应式 ============ */
 @media (max-width: 639px) {
+  .profile-socials {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
   .avatar-hit {
     width: 108px;
     height: 128px;

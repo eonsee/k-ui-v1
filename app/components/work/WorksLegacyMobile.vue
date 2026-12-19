@@ -415,6 +415,11 @@ const onCoverError = (id: string) => {
 }
 
 .tile-title {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
@@ -427,6 +432,7 @@ const onCoverError = (id: string) => {
 }
 
 .tile-desc {
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 0.8125rem;
   line-height: 1.7;

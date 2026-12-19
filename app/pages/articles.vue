@@ -14,28 +14,28 @@
       <!-- Filters -->
       <div class="filters-section">
         <div class="category-tabs">
-          <UButton
+          <button type="button"
             v-for="category in categories"
             :key="category.id"
             class="category-tab"
+            :aria-pressed="currentCategory === category.name"
             :class="{ active: currentCategory === category.name }"
-            color="neutral"
-            variant="ghost"
-            size="sm"
             @click="setCategory(category.name)"
           >
             {{ category.name }}
             <span class="count">{{ category.count }}</span>
-          </UButton>
+          </button>
         </div>
-        <UInput
-          v-model="searchQuery"
-          class="search-box"
-          :ui="{ base: 'search-input' }"
-          leading-icon="i-lucide-search"
-          placeholder="搜索文章..."
-          aria-label="搜索文章"
-        />
+        <label class="search-box">
+          <Search :size="18" aria-hidden="true" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            class="search-input"
+            placeholder="搜索文章..."
+            aria-label="搜索文章"
+          />
+        </label>
       </div>
 
       <!-- Article List -->
@@ -78,29 +78,44 @@
         </NuxtLink>
 
         <!-- Pagination -->
-        <UPagination
-          v-if="totalPages > 1"
-          v-model:page="currentPage"
-          class="pagination"
-          :total="filteredArticles.length"
-          :items-per-page="pageSize"
-          :sibling-count="1"
-          show-controls
-          show-edges
-          color="neutral"
-          active-color="primary"
-          active-variant="soft"
-          size="md"
-        />
+        <nav aria-label="文章分页" v-if="totalPages > 1" class="pagination">
+          <button type="button" aria-label="第一页" class="page-btn" :disabled="currentPage === 1" @click="currentPage = 1">
+            <ChevronsLeft :size="16" />
+          </button>
+          <button type="button" aria-label="上一页" class="page-btn" :disabled="currentPage === 1" @click="currentPage--">
+            <ChevronLeft :size="16" />
+          </button>
+          <template v-for="(page, index) in displayedPages" :key="page === '...' ? 'gap-' + index : page">
+            <span v-if="page === '...'" class="page-ellipsis">...</span>
+            <button
+              v-else
+              type="button"
+              class="page-btn"
+              :aria-current="currentPage === page ? 'page' : undefined"
+              :class="{ active: currentPage === page }"
+              @click="currentPage = page"
+            >
+              {{ page }}
+            </button>
+          </template>
+          <button type="button" aria-label="下一页" class="page-btn" :disabled="currentPage === totalPages" @click="currentPage++">
+            <ChevronRight :size="16" />
+          </button>
+          <button type="button" aria-label="末页" class="page-btn" :disabled="currentPage === totalPages" @click="currentPage = totalPages">
+            <ChevronsRight :size="16" />
+          </button>
+        </nav>
       </div>
 
-      <!-- Empty State -->
+      <UEmpty v-else-if="blogStore.articleError && !blogStore.allArticles.length" title="文章加载失败">
+        <UButton variant="soft" label="重新加载" @click="blogStore.fetchArticles()" />
+      </UEmpty>
       <UEmpty
         v-else
         class="empty-state"
         icon="i-lucide-file-question"
-        title="没有找到相关文章"
-        description="尝试更换关键词或分类"
+        :title="blogStore.allArticles.length ? '没有找到相关文章' : '暂无文章'"
+        :description="blogStore.allArticles.length ? '尝试更换关键词或分类' : undefined"
       />
     </div>
   </div>
@@ -108,6 +123,11 @@
 
 <script setup lang="ts">
 import {
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Calendar,
   Clock,
   Eye,
@@ -132,12 +152,11 @@ const syncNarrow = (event: MediaQueryListEvent) => {
 }
 
 // 文章列表会自动并行拉取分类，命中缓存时立即返回
-onMounted(async () => {
+await usePageLoad('articles', () => blogStore.fetchArticles())
+onMounted(() => {
   narrowQuery = window.matchMedia('(max-width: 768px)')
   isNarrow.value = narrowQuery.matches
   narrowQuery.addEventListener('change', syncNarrow)
-
-  await blogStore.fetchArticles()
 })
 
 onUnmounted(() => {
@@ -158,6 +177,30 @@ const totalPages = computed(() => Math.ceil(filteredArticles.value.length / page
 const paginatedArticles = computed(() => {
   const start = (currentPage.value - 1) * pageSize
   return filteredArticles.value.slice(start, start + pageSize)
+})
+
+watch(totalPages, pages => {
+  currentPage.value = Math.min(currentPage.value, Math.max(1, pages))
+})
+
+const displayedPages = computed(() => {
+  const total = totalPages.value
+  const current = currentPage.value
+  const pages: (number | '...')[] = []
+
+  if (total <= 7) {
+    for (let i = 1; i <= total; i++) pages.push(i)
+  } else {
+    pages.push(1)
+    if (current > 3) pages.push('...')
+    const start = Math.max(2, current - 1)
+    const end = Math.min(total - 1, current + 1)
+    for (let i = start; i <= end; i++) pages.push(i)
+    if (current < total - 2) pages.push('...')
+    pages.push(total)
+  }
+
+  return pages
 })
 
 const setCategory = (category: string) => {
@@ -198,7 +241,7 @@ const excerptOf = (article: Article) => {
     .replace(/[*_~`>#]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return text || article.summary || '暂无摘要'
+  return text.slice(0, 300) || article.summary || '暂无摘要'
 }
 
 // 封面加载失败时回退为分类首字占位
@@ -281,28 +324,23 @@ const markCoverBroken = (id: string) => {
   min-width: 220px;
 }
 
-.search-box :deep(svg) {
+.search-box svg {
   color: var(--text-tertiary);
 }
 
-.search-box :deep(.search-input) {
+.search-input {
   flex: 1;
   min-width: 0;
-  padding: 0 0 0 24px;
+  line-height: inherit;
   border: none;
   background: transparent;
   font-size: 0.875rem;
   color: var(--text-primary);
   outline: none;
-  box-shadow: none;
 }
 
-.search-box :deep(.search-input::placeholder) {
+.search-input::placeholder {
   color: var(--text-tertiary);
-}
-
-.search-box:focus-within {
-  border-color: var(--primary-color);
 }
 
 /* ============ 热力图 + 电子木鱼 ============ */
@@ -359,6 +397,7 @@ const markCoverBroken = (id: string) => {
 }
 
 .article-card-title {
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 1.125rem;
   font-weight: 700;
@@ -413,6 +452,7 @@ const markCoverBroken = (id: string) => {
 }
 
 .article-card-summary {
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.7;
@@ -482,11 +522,55 @@ const markCoverBroken = (id: string) => {
 
 /* ============ 分页 ============ */
 .pagination {
+  flex-wrap: wrap;
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 6px;
   margin-top: 12px;
+}
+
+.page-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.page-btn:hover:not(:disabled):not(.active) {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.page-btn.active {
+  background: color-mix(in srgb, var(--primary-color) 12%, var(--bg-primary));
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+.page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.page-ellipsis {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  color: var(--text-tertiary);
+  font-size: 0.875rem;
 }
 
 /* ============ 暗色适配 ============ */
@@ -569,6 +653,15 @@ const markCoverBroken = (id: string) => {
     width: 100%;
   }
 
+  .pagination {
+    gap: 4px;
+  }
+
+  .page-btn, .page-ellipsis {
+    min-width: 28px;
+    padding: 0 5px;
+  }
+
   .article-card {
     gap: 8px;
     padding: 14px;
@@ -600,6 +693,12 @@ const markCoverBroken = (id: string) => {
     gap: 4px 10px;
     padding-top: 6px;
     font-size: 0.6875rem;
+  }
+}
+@media (max-width: 380px) {
+  .article-card-body {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 10px;
   }
 }
 </style>

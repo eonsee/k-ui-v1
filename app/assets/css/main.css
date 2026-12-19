@@ -510,3 +510,14 @@ html.route-transition:not(.route-morph)::view-transition-group(page-content) {
   padding: 8px 24px 32px !important;
   overflow-y: auto;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  html.route-transition::view-transition-old(page-content),
+  html.route-transition::view-transition-new(page-content) {
+    animation: none;
+  }
+}

@@ -1,4 +1,5 @@
-import { articles as mockArticles, profile, categories } from '~/data/mock'
+import { readIndex } from '#shared/pagination'
+import { profile } from '~/data/mock'
 import type { Article, Work, Profile, Category } from '~/types'
 import {
   articleApi,
@@ -154,7 +155,7 @@ function voToWork(vo: WorkVO, categoryMap: Map<number, string>): Work {
   }
 }
 
-const CACHE_PREFIX = 'k-ui:blog:v1:'
+const CACHE_PREFIX = 'k-ui:blog:v3:'
 const CACHE_TTL = 5 * 60 * 1000
 
 interface CacheEntry<T> {
@@ -219,12 +220,12 @@ function dedupeRequest<T>(key: string, task: () => Promise<T>): Promise<T> {
 }
 
 export function useBlogStore() {
-  const allArticles = useState<Article[]>('blog:all-articles', () => [...mockArticles])
+  // 翻页时已经跨过 await，需要回到当前 SSR 请求的 Nuxt 上下文。
+  const nuxt = useNuxtApp()
+  const allArticles = useState<Article[]>('blog:all-articles', () => [])
   const allWorks = useState<Work[]>('blog:all-works', () => [])
   const profileData = useState<Profile>('blog:profile', () => profile)
-  const rawArticleCategories = useState<Category[]>('blog:raw-article-categories', () =>
-    categories.filter(c => c.name !== '全部'),
-  )
+  const rawArticleCategories = useState<Category[]>('blog:raw-article-categories', () => [])
   const rawWorkCategories = useState<Category[]>('blog:raw-work-categories', () => [])
   const currentArticleCategory = useState<string>('blog:article-category', () => '全部')
   const currentWorkCategory = useState<string>('blog:work-category', () => '全部')
@@ -235,6 +236,8 @@ export function useBlogStore() {
     'blog:season',
     () => 'summer',
   )
+  const articleError = useState('blog:article-error', () => false)
+  const workError = useState('blog:work-error', () => false)
   const articleLoading = useState<boolean>('blog:article-loading', () => false)
   const articlesLoaded = useState<boolean>('blog:articles-loaded', () => false)
   const workLoading = useState<boolean>('blog:work-loading', () => false)
@@ -250,8 +253,9 @@ export function useBlogStore() {
     return map
   }
 
-  const fetchArticles = async (pageNum = 1, pageSize = 50) => {
-    const key = `articles:${pageNum}:${pageSize}`
+  const fetchArticles = async () => {
+    articleError.value = false
+    const key = 'articles:index'
     const cached = getCacheEntry<Article[]>(key)
     if (cached) {
       allArticles.value = cached.data
@@ -264,18 +268,20 @@ export function useBlogStore() {
     const request = dedupeRequest(key, async () => {
       const [, result] = await Promise.all([
         fetchCategories(1),
-        articleApi.queryPage({ pageNum, pageSize, searchCount: false }),
+        readIndex(params => nuxt.runWithContext(() => articleApi.queryPage(params))),
       ])
-      if (!result?.list?.length) return
       const categoryMap = buildCategoryMap(rawArticleCategories.value)
-      const list = result.list.map(vo => voToArticle(vo, categoryMap))
+      const list = result.map(vo => {
+        const item = voToArticle(vo, categoryMap)
+        item.readTime ||= Math.max(1, Math.ceil((item.content || item.summary).replace(/\s+/g, '').length / 400))
+        return item
+      })
       allArticles.value = list
       articlesLoaded.value = true
       setCacheEntry(key, list)
     }).catch(e => {
-      console.warn('[Blog] 文章列表接口请求失败，使用本地数据', e)
-      // 接口不可用时放行本地 mock 兜底
-      if (!cached) articlesLoaded.value = true
+      articleError.value = true
+      console.warn('[Blog] 文章列表接口请求失败', e)
     })
 
     if (cached) {
@@ -310,13 +316,17 @@ export function useBlogStore() {
     try {
       return await request
     } catch (e) {
-      console.warn('[Blog] 文章详情接口请求失败', e)
-      return cached?.data ?? null
+      console.warn('[Blog] 文章详情接口请求失败，尝试使用文章列表正文', e)
+      const statusCode = (e as { statusCode?: number }).statusCode
+      if (statusCode === 404) throw e
+      if (cached) return cached.data
+      if (!articlesLoaded.value) await fetchArticles()
+      const fallback = allArticles.value.find(article => article.id === id)
+      if (fallback) return fallback
+      if (articlesLoaded.value && !articleError.value) return null
+      throw e
     }
   }
-
-  const getCachedArticleDetail = (id: string): Article | null =>
-    getCacheEntry<Article>(`article:${id}`)?.data ?? null
 
   const fetchHeatMapData = async () => {
     const key = 'heatmap'
@@ -355,7 +365,7 @@ export function useBlogStore() {
     if (cached) {
       profileData.value = {
         ...cached.data,
-        skills: cached.data.skills?.length ? cached.data.skills : profileData.value.skills,
+        skills: profileData.value.skills,
       }
       if (isCacheFresh(cached)) return
     }
@@ -380,15 +390,13 @@ export function useBlogStore() {
     const key = `skills:${pageNum}:${pageSize}`
     const cached = getCacheEntry<Profile['skills']>(key)
     if (cached) {
-      if (cached.data.length) {
-        profileData.value = { ...profileData.value, skills: cached.data }
-      }
+      profileData.value = { ...profileData.value, skills: cached.data }
       if (isCacheFresh(cached)) return
     }
 
     const request = dedupeRequest(key, async () => {
       const result = await skillApi.queryPage({ pageNum, pageSize, searchCount: false })
-      if (!result?.list?.length) return
+      if (!Array.isArray(result?.list)) throw new Error('列表响应异常')
       const skills = result.list.map(voToSkill)
       profileData.value = { ...profileData.value, skills }
       setCacheEntry(key, skills)
@@ -413,7 +421,7 @@ export function useBlogStore() {
 
     const request = dedupeRequest(key, async () => {
       const result = await growthApi.queryPage({ pageNum, pageSize, searchCount: false })
-      if (!result?.list?.length) return
+      if (!Array.isArray(result?.list)) throw new Error('列表响应异常')
       growthTimelineData.value = result.list
       setCacheEntry(key, result.list)
     }).catch(e => {
@@ -443,7 +451,7 @@ export function useBlogStore() {
         searchCount: false,
         type,
       })
-      if (!result?.list?.length) return
+      if (!Array.isArray(result?.list)) throw new Error('列表响应异常')
       const list = result.list.map(voToCategory)
       if (type === 2) rawWorkCategories.value = list
       else rawArticleCategories.value = list
@@ -459,8 +467,9 @@ export function useBlogStore() {
     await request
   }
 
-  const fetchWorks = async (pageNum = 1, pageSize = 50) => {
-    const key = `works:${pageNum}:${pageSize}`
+  const fetchWorks = async () => {
+    workError.value = false
+    const key = 'works:index'
     const cached = getCacheEntry<Work[]>(key)
     if (cached) {
       allWorks.value = cached.data
@@ -473,14 +482,14 @@ export function useBlogStore() {
     const request = dedupeRequest(key, async () => {
       const [, result] = await Promise.all([
         fetchCategories(2),
-        workApi.queryPage({ pageNum, pageSize, searchCount: false }),
+        readIndex(params => nuxt.runWithContext(() => workApi.queryPage(params))),
       ])
-      if (!result?.list?.length) return
       const categoryMap = buildCategoryMap(rawWorkCategories.value)
-      const list = result.list.map(vo => voToWork(vo, categoryMap))
+      const list = result.map(vo => voToWork(vo, categoryMap))
       allWorks.value = list
       setCacheEntry(key, list)
     }).catch(e => {
+      workError.value = true
       console.warn('[Blog] 作品接口请求失败，保持为空并结束骨架屏', e)
     })
 
@@ -596,6 +605,8 @@ export function useBlogStore() {
     currentSeason,
     heatmapMode,
     currentSolarTerm,
+    articleError,
+    workError,
     articleLoading,
     articlesLoaded,
     workLoading,
@@ -607,7 +618,6 @@ export function useBlogStore() {
     filteredWorks,
     fetchArticles,
     fetchArticleDetail,
-    getCachedArticleDetail,
     fetchHeatMapData,
     fetchProfile,
     fetchSkills,

@@ -26,12 +26,12 @@
                 <h2 class="profile-name">{{ profile.name }}</h2>
                 <p class="profile-title">{{ profile.title }}</p>
 
-                <div class="profile-meta">
-                  <span class="profile-location">
+                <div v-if="profile.location || profile.email" class="profile-meta">
+                  <span v-if="profile.location" class="profile-location">
                     <MapPin :size="15" />
                     {{ profile.location }}
                   </span>
-                  <ULink raw :href="`mailto:${profile.email}`" class="profile-email">
+                  <ULink v-if="profile.email" raw aria-label="发送邮件" :href="`mailto:${profile.email}`" class="profile-email">
                     <Mail :size="15" />
                     {{ profile.email }}
                   </ULink>
@@ -135,7 +135,7 @@
                       <path d="M12 14.316l7.454-5.88-2.022-1.625L12 10.995l-5.432-4.184-2.022 1.625L12 14.316zm0-7.47l7.454-5.88-2.022-1.626L12 3.527l-5.432-4.187-2.022 1.626L12 6.846zm0 14.94l-7.454-5.88 2.022-1.626L12 19.995l5.432-4.215 2.022 1.626L12 21.856z" />
                     </svg>
                   </ULink>
-                  <ULink raw :href="`mailto:${profile.email}`" class="social-link">
+                  <ULink v-if="profile.email" raw aria-label="发送邮件" :href="`mailto:${profile.email}`" class="social-link">
                     <Mail :size="18" />
                   </ULink>
                 </div>
@@ -180,7 +180,7 @@
 
         <!-- Main content -->
         <div class="about-main">
-          <section class="bio-section">
+          <section v-if="profile.bio" class="bio-section">
             <p class="about-bio">{{ profile.bio }}</p>
           </section>
 
@@ -223,7 +223,7 @@
             </div>
           </section>
 
-          <section class="skills-section">
+          <section v-if="profile.skills.length" class="skills-section">
             <h2 class="section-title">技能专长</h2>
             <div class="skills-card">
               <div class="skill-items">
@@ -322,10 +322,8 @@ const growthTimeline = computed(() => {
     }))
 })
 
-onMounted(() => {
-  blogStore.fetchProfile()
-  blogStore.fetchSkills()
-  blogStore.fetchGrowthTimeline()
+await usePageLoad('about', async () => {
+  await Promise.all([blogStore.fetchProfile(), blogStore.fetchSkills(), blogStore.fetchGrowthTimeline()])
 })
 
 const hoveredSpot = ref<{ name: string; desc: string; image: string } | null>(null)
@@ -387,6 +385,7 @@ const stopTravelRotation = () => {
 
 const startTravelRotation = () => {
   stopTravelRotation()
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   travelTimer = setInterval(advanceTravel, 7000)
 }
 
@@ -722,6 +721,8 @@ const guangxiSpots = [
 }
 
 .profile-email {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   transition: color var(--transition-fast);
 }
 

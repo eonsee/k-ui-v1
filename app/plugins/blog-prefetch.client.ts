@@ -1,23 +1,15 @@
 export default defineNuxtPlugin((nuxtApp) => {
   const store = useBlogStore()
 
-  // 首屏渲染完成后利用空闲时间预热各导航页数据，切换时直接命中缓存
-  const prefetchSecondary = () => {
-    void Promise.all([
-      store.fetchProfile(),
-      store.fetchSkills(),
-      store.fetchGrowthTimeline(),
-      store.fetchHeatMapData(),
-    ])
-  }
-
   const prefetchCore = () => {
-    void Promise.all([store.fetchArticles(), store.fetchWorks()]).finally(() => {
-      window.setTimeout(prefetchSecondary, 600)
-    })
+    const path = nuxtApp.$router.currentRoute.value.path
+    if (!store.articlesLoaded && !store.articleError && !path.startsWith('/article/')) void store.fetchArticles()
+    if (path !== '/' && path !== '/works') void store.fetchWorks()
   }
 
   const schedule = () => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean, effectiveType?: string } }).connection
+    if (connection?.saveData || connection?.effectiveType?.includes('2g')) return
     if (typeof window.requestIdleCallback === 'function') {
       window.requestIdleCallback(prefetchCore, { timeout: 1500 })
     } else {

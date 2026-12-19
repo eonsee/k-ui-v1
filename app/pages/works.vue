@@ -2,7 +2,10 @@
   <div class="works-page vt-content">
     <div class="container">
       <!-- 移动端：保留改版前的分类 + 作品列表布局 -->
-      <WorksLegacyMobile v-if="isMobile" :loading="pageLoading" />
+      <UEmpty v-if="blogStore.workError && !works.length" title="作品加载失败">
+        <UButton variant="soft" label="重新加载" @click="blogStore.fetchWorks()" />
+      </UEmpty>
+      <WorksLegacyMobile v-else-if="isMobile" :loading="pageLoading" />
 
       <template v-else>
         <!-- Work Filter：以作品名称切换，居中胶囊 + 弱化选中态 -->
@@ -160,6 +163,7 @@ import WorksLegacyMobile from '~/components/work/WorksLegacyMobile.vue'
 useHead({ title: '马业坤-作品' })
 
 const blogStore = useBlogStore()
+await usePageLoad('works', () => blogStore.fetchWorks())
 const works = computed(() => blogStore.allWorks)
 
 // 移动端（≤680px）沿用改版前的分类 + 作品列表布局
@@ -231,7 +235,7 @@ function stopAutoSwitch() {
 const startAutoSwitch = () => {
   stopAutoSwitch()
   // 移动端展示全部作品列表，不需要自动切换
-  if (isMobile.value || works.value.length < 2) return
+  if (import.meta.server || isMobile.value || works.value.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   autoTimer = window.setInterval(() => {
     if (document.hidden) return
     const list = works.value
@@ -281,10 +285,9 @@ onUnmounted(() => {
   stopAutoSwitch()
 })
 
-// 首次进入时等待分类和作品接口，接口未返回前显示骨架屏
-const pageLoading = ref(true)
+const pageLoading = computed(() => blogStore.workLoading)
 const showSkeleton = computed(
-  () => works.value.length === 0 && (pageLoading.value || blogStore.workLoading),
+  () => works.value.length === 0 && pageLoading.value,
 )
 
 // 展示到年.月即可，兼容 "2024-01-15" 与 "2024-01-15 10:00:00"
@@ -307,17 +310,14 @@ const onCoverError = (id: string) => {
   failedCovers.value.add(id)
 }
 
-onMounted(async () => {
+onMounted(() => {
   mobileMedia = window.matchMedia(MOBILE_QUERY)
   isMobile.value = mobileMedia.matches
   mobileMedia.addEventListener('change', onMobileChange)
   window.addEventListener('resize', updateIndicator)
   document.fonts?.ready.then(updateIndicator)
-  try {
-    await blogStore.fetchWorks()
-  } finally {
-    pageLoading.value = false
-  }
+  startAutoSwitch()
+  updateIndicator()
 })
 </script>
 
@@ -366,6 +366,7 @@ onMounted(async () => {
 }
 
 .work-tab {
+  display: block;
   position: relative;
   z-index: 1;
   max-width: 18em;
@@ -622,6 +623,11 @@ onMounted(async () => {
 }
 
 .panel-title {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   margin: 0;
   font-size: 1.5rem;
   font-weight: 700;
@@ -635,6 +641,7 @@ onMounted(async () => {
 }
 
 .panel-desc {
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.8;

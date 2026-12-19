@@ -19,7 +19,7 @@
     "nuxt": "^4.7.1",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.47",
-    "vue-router": "^4.6.3"
+    "vue-router": "^5.6.1"
   },
   "devDependencies": {
     "@rolldown/binding-win32-x64-msvc": "^1.4.0",
