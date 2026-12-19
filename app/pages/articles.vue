@@ -136,6 +136,7 @@ import ActivityHeatmap from '~/components/article/ActivityHeatmap.vue'
 import WoodenFish from '~/components/article/WoodenFish.vue'
 import type { Article } from '~/types'
 
+definePageMeta({ viewTransition: false })
 useHead({ title: '马业坤-文章' })
 
 const blogStore = useBlogStore()

@@ -12,7 +12,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   }
 
   router.beforeEach((to, from) => {
-    if (!from.matched.length || to.path === from.path || !document.startViewTransition ||
+    if (to.meta.viewTransition === false || !from.matched.length || to.path === from.path || !document.startViewTransition ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     cleanup()

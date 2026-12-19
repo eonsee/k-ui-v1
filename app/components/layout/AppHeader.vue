@@ -1,25 +1,28 @@
 <template>
   <header
     class="app-header"
-    :class="{ 'header-scrolled': isScrolled, 'header-menu-open': isMobileMenuOpen }"
+    :class="{ 'hide-blessings': hideBlessings, 'header-scrolled': isScrolled, 'header-menu-open': isMobileMenuOpen }"
   >
     <div class="container header-container">
       <NuxtLink to="/" class="logo" aria-label="oaken — 首页">
         <span class="logo-word">oaken</span>
       </NuxtLink>
 
-      <nav class="nav-menu" aria-label="主导航">
-        <ULink
-          v-for="item in menuItems"
-          :key="item.path"
-          :to="item.path"
-          :class="{ 'router-link-active': route.path === item.path || (item.path === '/articles' && route.path.startsWith('/article/')) }"
-          raw
-          class="nav-link"
-        >
-          <span class="nav-link-bubble" aria-hidden="true"></span>
-          <span class="nav-link-text">{{ item.name }}</span>
-        </ULink>
+      <nav ref="desktopNav" class="nav-menu" aria-label="主导航">
+        <div v-for="(item, index) in menuItems" :key="item.path" class="nav-item">
+          <NuxtLink
+            :prefetch-on="{ visibility: true, interaction: true }"
+            :to="item.path"
+            :class="{ 'router-link-active': route.path === item.path || (item.path === '/articles' && route.path.startsWith('/article/')) }"
+            class="nav-link"
+          >
+            <span class="nav-link-clip" aria-hidden="true">
+              <span class="nav-link-bubble"></span>
+            </span>
+            <span class="nav-link-text">{{ item.name }}</span>
+          </NuxtLink>
+          <BlessingButton v-if="blessing" :character="blessing.charAt(index)" />
+        </div>
       </nav>
 
       <div class="header-actions">
@@ -65,25 +68,26 @@
     :close="false"
     :dismissible="false"
     :ui="{
-      content: 'mobile-menu-panel',
+      content: navigatingFromMenu ? 'mobile-menu-panel menu-navigating' : 'mobile-menu-panel',
       header: 'sr-only',
       body: 'mobile-menu-body',
     }"
   >
     <template #body>
-      <nav class="mobile-nav" aria-label="移动端导航">
-        <ULink
-          v-for="(item, index) in menuItems"
-          :key="item.path"
-          :to="item.path"
-          :class="{ 'router-link-active': route.path === item.path || (item.path === '/articles' && route.path.startsWith('/article/')) }"
-          raw
-          class="mobile-nav-link"
-          @click="closeMobileMenu"
-        >
-          <span class="mobile-nav-index">{{ String(index + 1).padStart(2, '0') }}</span>
-          <span class="mobile-nav-label">{{ item.name }}</span>
-        </ULink>
+      <nav ref="mobileNav" class="mobile-nav" aria-label="移动端导航">
+        <div v-for="(item, index) in menuItems" :key="item.path" class="mobile-nav-item">
+          <NuxtLink
+            :prefetch-on="{ visibility: true, interaction: true }"
+            :to="item.path"
+            :class="{ 'router-link-active': route.path === item.path || (item.path === '/articles' && route.path.startsWith('/article/')) }"
+            class="mobile-nav-link"
+            @click="selectMobilePage"
+          >
+            <span class="mobile-nav-index">{{ String(index + 1).padStart(2, '0') }}</span>
+            <span class="mobile-nav-label">{{ item.name }}</span>
+          </NuxtLink>
+          <BlessingButton v-if="blessing" :character="blessing.charAt(index)" />
+        </div>
       </nav>
 
       <div class="mobile-menu-footer">
@@ -96,6 +100,7 @@
 
 <script setup lang="ts">
 import { Menu, Moon, Sun, X } from '@lucide/vue'
+import BlessingButton from './BlessingButton.vue'
 
 const blogStore = useBlogStore()
 const contactEmail = computed(() => blogStore.profileData.email || 'info@mayekun.com')
@@ -104,7 +109,17 @@ const { toggleTheme } = useTheme()
 const route = useRoute()
 
 const isScrolled = ref(false)
+const hideBlessings = ref(false)
 const isMobileMenuOpen = ref(false)
+
+const desktopNav = useTemplateRef('desktopNav')
+const mobileNav = useTemplateRef('mobileNav')
+const blessing = useHolidayBlessing()
+useBlessingWind(() => {
+  if (!blessing.value) return null
+  if (isMobileMenuOpen.value) return mobileNav.value
+  return hideBlessings.value ? null : desktopNav.value
+})
 
 const menuItems = [
   { name: '首页', path: '/' },
@@ -114,10 +129,18 @@ const menuItems = [
 ]
 
 const handleScroll = () => {
+  hideBlessings.value = window.scrollY > 4
   isScrolled.value = window.scrollY > 40
 }
 
+const navigatingFromMenu = ref(false)
+const selectMobilePage = () => {
+  navigatingFromMenu.value = true
+  closeMobileMenu()
+}
+
 const toggleMobileMenu = () => {
+  navigatingFromMenu.value = false
   isMobileMenuOpen.value = !isMobileMenuOpen.value
 }
 
@@ -216,18 +239,56 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
   border-radius: var(--radius-full);
   padding: 6px 14px;
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 500;
   color: var(--text-secondary);
-  transition: color 0.3s ease;
+  transition: color 80ms ease;
+  touch-action: manipulation;
 }
 
+.nav-link:active,
 .nav-link.router-link-active {
+  transition: none;
   color: var(--text-primary);
+}
+
+.nav-link-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+}
+
+.nav-item .nav-blessing {
+  position: absolute;
+  top: calc(100% - 7px);
+  left: calc(50% - 18px);
+}
+
+.hide-blessings .nav-blessing {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.mobile-nav-item {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.mobile-nav-item .nav-blessing {
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
 }
 
 /* 悬停时从中心放大的圆形色块 */
@@ -240,7 +301,7 @@ onUnmounted(() => {
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.06);
   transform: translate(-50%, -50%) scale(0);
-  transition: transform 0.3s ease-out;
+  transition: transform 120ms ease-out;
   pointer-events: none;
 }
 
@@ -337,18 +398,19 @@ onUnmounted(() => {
 }
 
 .mobile-nav-link {
+  flex: 1;
   display: flex;
   align-items: baseline;
   gap: 16px;
   padding: 20px 0;
-  border-bottom: 1px solid var(--border-color);
   font-size: clamp(1.9rem, 8vw, 2.8rem);
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: -0.02em;
   color: var(--text-primary);
   -webkit-tap-highlight-color: transparent;
-  transition: color 0.2s ease;
+  transition: color 80ms ease;
+  touch-action: manipulation;
 }
 
 .mobile-nav-link.router-link-active {

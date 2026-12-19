@@ -205,6 +205,7 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue'
 
+definePageMeta({ viewTransition: false })
 useHead({ title: '马业坤' })
 
 const blogStore = useBlogStore()

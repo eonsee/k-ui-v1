@@ -192,7 +192,8 @@ html.theme-switching *::after {
 }
 
 html {
-  scroll-behavior: smooth;
+  /* 跨页滚动立即复位，文章目录自行指定平滑滚动。 */
+  scroll-behavior: auto;
   /* 始终预留滚动条位置，避免长/短文章切换时整页横向位移 */
   scrollbar-gutter: stable;
 }
@@ -501,6 +502,11 @@ html.route-transition:not(.route-morph)::view-transition-group(page-content) {
   border-radius: 0 !important;
   box-shadow: none !important;
   background: var(--bg-primary) !important;
+}
+
+/* 选中菜单项时立即显示目标页，手动关闭仍保留滑出动画。 */
+.mobile-menu-panel.menu-navigating[data-state='closed'] {
+  animation: none;
 }
 
 .mobile-menu-body {

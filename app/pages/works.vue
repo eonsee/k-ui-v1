@@ -160,6 +160,7 @@
 <script setup lang="ts">
 import WorksLegacyMobile from '~/components/work/WorksLegacyMobile.vue'
 
+definePageMeta({ viewTransition: false })
 useHead({ title: '马业坤-作品' })
 
 const blogStore = useBlogStore()

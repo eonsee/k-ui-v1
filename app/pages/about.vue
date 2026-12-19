@@ -297,6 +297,7 @@
 <script setup lang="ts">
 import { MapPin, Mail, FileText } from '@lucide/vue'
 
+definePageMeta({ viewTransition: false })
 useHead({ title: '马业坤-关于' })
 
 // 电子简历文件位置：public/resume.pdf（替换该文件即可更新简历）
