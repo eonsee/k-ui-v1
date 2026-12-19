@@ -12,6 +12,11 @@ export default defineNuxtPlugin((nuxtApp) => {
   }
 
   router.beforeEach((to, from) => {
+    // Nuxt 在 beforeResolve 读取目标页配置，只为文章返回首页恢复过渡。
+    if (to.path === '/' && (from.path === '/articles' || from.path.startsWith('/article/'))) {
+      to.meta.viewTransition = true
+    }
+
     if (to.meta.viewTransition === false || !from.matched.length || to.path === from.path || !document.startViewTransition ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
